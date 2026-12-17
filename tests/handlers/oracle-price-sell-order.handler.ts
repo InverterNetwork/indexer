@@ -191,4 +191,40 @@ describe('#ORACLE_PRICE_SELL_ORDER', () => {
     assert.equal(first?.amountISS.toString(), '1140.97')
     assert.equal(second?.amountISS.toString(), '10')
   })
+
+  it('3. Should not change the order again for a second TokensSold in the transaction', async () => {
+    let mockDb = await processSell({
+      mockDb: seedDb(),
+      orderId: 174n,
+      amountISS: 1140970000000000000000n,
+      amountCOL: 1258894804n,
+      txHash,
+      logIndex: 511,
+    })
+
+    // A sell that adds no payment order.
+    const tokensSold =
+      FM_PC_ExternalPrice_Redeeming_v1.TokensSold.createMockEvent({
+        receiver: seller,
+        depositAmount: 10000000000000000000n,
+        receivedAmount: 11033549n,
+        seller,
+        mockEventData: {
+          chainId,
+          srcAddress: fmAddress,
+          block: { timestamp: 1782314723 },
+          transaction: { hash: txHash },
+          logIndex: 520,
+        },
+      })
+
+    mockDb = await FM_PC_ExternalPrice_Redeeming_v1.TokensSold.processEvent({
+      event: tokensSold,
+      mockDb,
+    })
+
+    const order = mockDb.entities.OraclePriceOrder.get(`${fmId}-174`)
+
+    assert.equal(order?.amountISS.toString(), '1140.97')
+  })
 })

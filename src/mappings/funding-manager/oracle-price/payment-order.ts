@@ -242,9 +242,9 @@ FM_PC_ExternalPrice_Redeeming_v1.TokensSold.handler(
 
     // The contract emits PaymentOrderAdded before TokensSold for each sell.
     // Thus the link points to the payment order of this sell.
-    const sellOrderLink = await context.OraclePriceSellOrderLink.get(
-      `${id}-${event.transaction.hash}`
-    )
+    const sellOrderLink_id = `${id}-${event.transaction.hash}`
+    const sellOrderLink =
+      await context.OraclePriceSellOrderLink.get(sellOrderLink_id)
 
     if (sellOrderLink) {
       await updateOraclePriceOrder({
@@ -253,6 +253,10 @@ FM_PC_ExternalPrice_Redeeming_v1.TokensSold.handler(
         id: sellOrderLink.oraclePriceOrder_id,
         properties: { amountISS },
       })
+
+      // Use each link one time only. A second TokensSold in the same
+      // transaction must not change the same order.
+      context.OraclePriceSellOrderLink.deleteUnsafe(sellOrderLink_id)
     }
 
     const updatedIssuanceToken = await updateToken({
