@@ -13,6 +13,7 @@ import {
   updateIssuanceTokenDayData,
   updateIssuanceTokenHourData,
   updateOraclePrice,
+  updateOraclePriceOrder,
   updateToken,
   ZERO_BD,
 } from '../../../utils'
@@ -166,14 +167,16 @@ FM_PC_ExternalPrice_Redeeming_v1.PaymentOrderAdded.handler(
 
     const token = (await context.Token.get(token_id))!
 
-    const priceISS = externalPriceSetter.priceISS
     const priceCOL = externalPriceSetter.priceCOL
     const priceUSD = getIssPriceFromCol(priceCOL, token.priceUSD)
 
     const amountCOL = formatUnitsToBD(event.params.amount, token.decimals)
     const amountUSD = amountCOL.times(token.priceUSD)
-    let amountISS = amountCOL.div(priceCOL).times(priceISS)
-    if (amountISS.isNaN()) amountISS = ZERO_BD
+
+    // This event has no issuance amount. This value is an estimate without the
+    // sell fee. The TokensSold handler replaces it with the redeemed amount.
+    let amountISS = amountCOL.div(priceCOL)
+    if (!amountISS.isFinite()) amountISS = ZERO_BD
 
     const oraclePriceOrderId = `${oraclePriceFM_id}-${orderId}`
 
@@ -207,6 +210,11 @@ FM_PC_ExternalPrice_Redeeming_v1.PaymentOrderAdded.handler(
         amountUSD,
       },
     })
+
+    context.OraclePriceSellOrderLink.set({
+      id: `${oraclePriceFM_id}-${event.transaction.hash}`,
+      oraclePriceOrder_id: oraclePriceOrderId,
+    })
   })
 )
 
@@ -231,6 +239,21 @@ FM_PC_ExternalPrice_Redeeming_v1.TokensSold.handler(
 
     const priceUSD = getIssPriceFromCol(priceCOL, collateralToken?.priceUSD)
     const amountUSD = amountISS.times(priceUSD)
+
+    // The contract emits PaymentOrderAdded before TokensSold for each sell.
+    // Thus the link points to the payment order of this sell.
+    const sellOrderLink = await context.OraclePriceSellOrderLink.get(
+      `${id}-${event.transaction.hash}`
+    )
+
+    if (sellOrderLink) {
+      await updateOraclePriceOrder({
+        event,
+        context,
+        id: sellOrderLink.oraclePriceOrder_id,
+        properties: { amountISS },
+      })
+    }
 
     const updatedIssuanceToken = await updateToken({
       event,
