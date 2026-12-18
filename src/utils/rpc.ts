@@ -38,13 +38,19 @@ export const chains = [
   linea,
 ]
 
+const rpcUrls: Partial<Record<number, string | undefined>> = {
+  [mainnet.id]: process.env.ETHEREUM_MAINNET_RPC_URL,
+  [optimism.id]: process.env.OPTIMISM_MAINNET_RPC_URL,
+  [sepolia.id]: process.env.ETHEREUM_SEPOLIA_RPC_URL,
+  [optimismSepolia.id]: process.env.OPTIMISM_SEPOLIA_RPC_URL,
+  [polygonAmoy.id]: process.env.POLYGON_AMOY_RPC_URL,
+}
+
 export const publicClients = chains.map((chain) =>
   createPublicClient({
     chain: chain as Chain,
     transport: http(
-      (chain.id === polygonAmoy.id
-        ? process.env.POLYGON_AMOY_RPC_URL
-        : undefined) || `https://rpc.inverter.network/main/evm/${chain.id}`
+      rpcUrls[chain.id] || `https://rpc.inverter.network/main/evm/${chain.id}`
     ),
     batch: { multicall: true },
     cacheTime: 60 * 1000, // 1 minute
