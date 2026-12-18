@@ -41,7 +41,11 @@ export const chains = [
 export const publicClients = chains.map((chain) =>
   createPublicClient({
     chain: chain as Chain,
-    transport: http(`https://rpc.inverter.network/main/evm/${chain.id}`),
+    transport: http(
+      (chain.id === polygonAmoy.id
+        ? process.env.POLYGON_AMOY_RPC_URL
+        : undefined) || `https://rpc.inverter.network/main/evm/${chain.id}`
+    ),
     batch: { multicall: true },
     cacheTime: 60 * 1000, // 1 minute
   })
