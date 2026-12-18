@@ -358,6 +358,14 @@ type OraclePriceOrder {
   executedTimestamp: Int
 }
 
+# Link from a sell transaction to the payment order that it created.
+# The TokensSold event has no order ID. Its handler uses this link to find the order
+# and then deletes the link.
+type OraclePriceSellOrderLink {
+  id: ID! # `${oraclePriceFM_id}-${transaction.hash}`
+  oraclePriceOrder: OraclePriceOrder!
+}
+
 ## =============================================================================
 ## LOGIC MODULES
 ## =============================================================================
